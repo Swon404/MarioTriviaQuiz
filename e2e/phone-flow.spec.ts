@@ -1,7 +1,83 @@
 import { expect, test } from '@playwright/test';
 import { QUESTIONS } from '../src/mario/questions.ts';
+import { MARIO_TIMELINE } from '../src/mario/rounds.ts';
 
 test.use({ viewport: { width: 390, height: 740 }, isMobile: true, hasTouch: true });
+
+test('shared Hunt keeps the active player visible and changes after a miss', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Play Games' }).click();
+  await page.getByRole('button', { name: 'Match & Hunt' }).click();
+  await page.locator('.setup-settings > summary').click();
+  await page.getByRole('button', { name: 'Two Players', exact: true }).click();
+  await page.getByLabel('Player name', { exact: true }).fill('Dad');
+  await page.getByLabel('Player 2 name').fill('Blaize');
+  await page.getByRole('button', { name: 'Start!', exact: true }).click();
+  const banner = page.locator('.pair-active-turn');
+  await expect(banner).toContainText("Dad's turn");
+  const ids = await page.locator('.pair-card[data-kind="icon"]').evaluateAll(cards => cards.map(card => card.getAttribute('data-pair-id')!));
+  await page.locator(`.pair-card[data-pair-id="${ids[0]}"][data-kind="icon"]`).click();
+  await page.locator(`.pair-card[data-pair-id="${ids[1]}"][data-kind="word"]`).click();
+  await expect(banner).toContainText("Blaize's turn");
+  await page.locator('.pair-card').last().scrollIntoViewIfNeeded();
+  const box = await banner.boundingBox();
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(740);
+  await page.locator(`.pair-card[data-pair-id="${ids[2]}"][data-kind="icon"]`).click();
+  await page.locator(`.pair-card[data-pair-id="${ids[2]}"][data-kind="word"]`).click();
+  await expect(banner).toContainText("Blaize's turn");
+});
+
+test('Game Order explains when a saved phone time is outside the Top 5', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('mariotrivia_order_times_v1', JSON.stringify(Array.from({ length: 5 }, (_, i) => ({
+      id: `fast-${i}`, player: 'Fast', difficulty: 'explorer', challenge: 'easy', tiles: 4,
+      ruleset: 'order-v3', elapsedMs: i + 1, attempts: 1, completedAt: '2026-01-01T00:00:00Z',
+    }))));
+  });
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Play Games' }).click();
+  await page.getByRole('button', { name: 'Game Order' }).click();
+  await page.getByRole('button', { name: 'Start!', exact: true }).click();
+  await page.getByRole('button', { name: 'Start Timer', exact: true }).click();
+  const board = page.locator('[data-board="order"]');
+  await expect(board).toBeVisible();
+  const titles = await board.locator('button > span').allTextContents();
+  const sorted = [...titles].sort((a, b) => MARIO_TIMELINE.find(game => game.title === a)!.year - MARIO_TIMELINE.find(game => game.title === b)!.year);
+  for (let i = 0; i < sorted.length; i++) {
+    const other = titles.indexOf(sorted[i]);
+    if (i === other) continue;
+    await board.locator('button').nth(i).click();
+    await board.locator('button').nth(other).click();
+    [titles[i], titles[other]] = [titles[other], titles[i]];
+  }
+  await page.getByRole('button', { name: 'Check order' }).click();
+  await expect(page.getByText('Time saved. Outside the Top 5', { exact: false })).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mariotrivia_order_times_v1')!).length)).toBe(6);
+});
+
+test('Game Order preserves old scores and saves a time without its replay when storage is full', async ({ page }) => {
+  await page.goto('./');
+  const result = await page.evaluate(async () => {
+    const path = '/MarioTriviaQuiz/src/mario/gameOrder.ts';
+    const { saveOrderTime, getOrderTimes } = await import(path);
+    const old = { id: 'old', player: 'Dad', difficulty: 'explorer', challenge: 'easy', tiles: 4, ruleset: 'order-v3', elapsedMs: 1000, attempts: 1, completedAt: '2026-01-01' };
+    localStorage.setItem('mariotrivia_order_times_v1', JSON.stringify([old]));
+    const setItem = Storage.prototype.setItem;
+    let saved: boolean;
+    try {
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'mariotrivia_order_times_v1' && JSON.parse(value)[0].replay) throw new DOMException('Full', 'QuotaExceededError');
+        return setItem.call(this, key, value);
+      };
+      saved = saveOrderTime({ ...old, id: 'new', elapsedMs: 2000, replay: { version: 1, kind: 'order', title: 'Run', frames: [] } });
+    } finally { Storage.prototype.setItem = setItem; }
+    return { saved, records: getOrderTimes() };
+  });
+  expect(result.saved).toBe(true);
+  expect(result.records.map((item: { id: string }) => item.id)).toEqual(['new', 'old']);
+  expect(result.records[0].replay).toBeUndefined();
+});
 
 for (const game of ['Quiz Battle', 'Game Order', 'Match & Hunt', 'Clue Match Up', 'Clue Duel', 'Track Finder', 'Category Finder']) {
   test(`${game} has phone-sized controls and no horizontal overflow`, async ({ page }) => {

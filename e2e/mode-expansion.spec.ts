@@ -96,7 +96,7 @@ test('eight-tile Order keeps years hidden, shows penalties and preserves old res
     [current[i], current[other]] = [current[other], current[i]];
   }
   await page.getByRole('button', { name: 'Check order', exact: true }).click();
-  await expect(page.getByText('First personal best for this challenge!', { exact: true })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'First personal best for this challenge!' })).toContainText('Time saved — #1 in the Top 5!');
   await page.getByText('Original US releases', { exact: true }).click();
   await expect(page.locator('.order-sources a')).toHaveCount(8);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mariotrivia_order_times_v1')!)[0].ruleset)).toBe('order-v2');

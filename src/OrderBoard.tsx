@@ -57,7 +57,11 @@ export default function OrderBoard({ round, difficulty, options, player, resultI
       const record = { id: resultId, player, difficulty, ...options, ruleset, elapsedMs: time, attempts: tries, completedAt: new Date().toISOString(), replay: frames.current.length < 2000 ? { version: 1 as const, kind: 'order' as const, title: `${player} · Game Order`, frames: frames.current } : undefined };
       const previous = personalTimeBest(getOrderTimes().filter(item => item.id !== resultId && orderTimeKey(item) === orderTimeKey(record)), player);
       const saved = !computer && saveOrderTime(record);
-      setRecordMessage(computer ? '' : isOrderPractice(resultId) ? 'Practice complete — restarted boards do not enter the leaderboard.' : saved ? personalBestMessage(time, previous) : 'Time could not be saved on this device.');
+      const savedRecord = saved ? getOrderTimes().find(item => item.id === resultId) : undefined;
+      const place = saved ? orderLeaderboard(difficulty, options, ruleset).findIndex(item => item.id === resultId) + 1 : 0;
+      const ranking = place ? `Time saved — #${place} in the Top 5!` : 'Time saved. Outside the Top 5 — beat the fifth-place time to enter.';
+      const replayNotice = record.replay && savedRecord && !savedRecord.replay ? 'Storage is nearly full, so this run has no replay.' : '';
+      setRecordMessage(computer ? '' : isOrderPractice(resultId) ? 'Practice complete — restarted boards do not enter the leaderboard.' : saved ? [ranking, personalBestMessage(time, previous), replayNotice].filter(Boolean).join(' ') : 'Time could not be saved on this device. Check browser storage.');
       onSolved(time);
     } else setPenalty(value => value + rules.penalty);
   };

@@ -56,6 +56,12 @@ html:has(.mario-app), body:has(.mario-app) { overflow-x: clip; }
 .mario-app .pair-board-status .match-restart { min-height: 44px; margin: 0; padding: 6px 10px; font-size: .85rem; }
 .mario-app .pair-game .pair-live-timer { margin: 0 auto; padding: 6px 12px; }
 .mario-app .pair-game .pair-live-timer strong { font-size: 2rem; }
+.mario-app .pair-active-turn { position: sticky; top: 8px; z-index: 11; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 8px 12px; border: 2px solid #8bc7ff; border-radius: 12px; background: #193b61; color: #fff; box-shadow: 0 4px 12px #211d3266; }
+.mario-app .pair-active-turn.player-2 { border-color: #ffce83; background: #693b20; }
+.pair-active-turn span { font-size: .7rem; font-weight: 800; letter-spacing: .06em; }
+.pair-active-turn strong { font-size: 1.1rem; overflow-wrap: anywhere; }
+.pair-active-turn small { margin-left: auto; font-size: .75rem; }
+.pair-active-turn + .pair-card-grid { margin-top: 2px; }
 .mario-app .pair-game .pair-card-grid { margin-top: 2px; }
 .mario-app .setting-label { font-weight: 700; text-align: center; }
 .game-result-scores { width: 100%; border-collapse: collapse; }

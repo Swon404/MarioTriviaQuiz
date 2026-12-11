@@ -27,11 +27,16 @@ export function saveOrderTime(value: OrderTime): boolean {
   if (isOrderPractice(value.id)) return false;
   try {
     const existing = getOrderTimes();
-    // Keep older best times and their replays. If storage is full, the failed
-    // atomic write leaves existing records intact and the caller shows a warning.
+    // Keep existing records and retry without the new replay if storage is full.
     if (!existing.some(item => item.id === value.id)) {
-      const record = { ...value, ruleset: value.ruleset ?? ORDER_RULESET };
-      localStorage.setItem(KEY, JSON.stringify([record, ...existing]));
+      let record = { ...value, ruleset: value.ruleset ?? ORDER_RULESET };
+      try {
+        localStorage.setItem(KEY, JSON.stringify([record, ...existing]));
+      } catch (error) {
+        if (!(error instanceof DOMException) || error.name !== 'QuotaExceededError' || !record.replay) throw error;
+        record = { ...record, replay: undefined };
+        localStorage.setItem(KEY, JSON.stringify([record, ...existing]));
+      }
       queueOnlineTime('order', record);
     }
     return true;
