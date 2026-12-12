@@ -11,7 +11,7 @@ import { recentKnowledge, recordSeenKnowledge } from './mario/questionHistory.ts
 import { extraKnowledgeId } from './mario/funFacts.ts';
 import { extraQuizKnowledge } from './mario/extraKnowledge.ts';
 import { feedbackKnowledge } from './mario/feedbackKnowledge.ts';
-import { getChampionshipResults, getPlayer, getResults, saveChampionshipResult, savePlayer, saveResult, type ChampionshipResult, type QuizResult } from './mario/storage.ts';
+import { getChampionshipResults, getPlayer, getResults, pendingScoreStorageProblem, retryPendingResults, saveChampionshipResult, savePlayer, saveResult, type ChampionshipResult, type QuizResult } from './mario/storage.ts';
 import { championshipSizeLabel, championshipTrialTarget, randomChampionshipModes, CHAMPIONSHIP_SIZES, BALANCED_CHAMPIONSHIP, championshipAward, championshipStandings, type ChampionshipRules, championshipRoundCount, championshipScoring, computerChampionshipAnswers, createChampionshipRounds, type ChampionshipSize } from './mario/championship.ts';
 import { BOOSTER_COURSES, BOOSTER_SOURCE } from './mario/courses.ts';
 import { WORLD_COURSES } from './mario/worldTracks.ts';
@@ -75,6 +75,13 @@ const DIFFICULTY_LABELS: Record<Difficulty, string> = {
 };
 
 export default function MarioApp() {
+  const [storageRevision, setStorageRevision] = useState(0);
+  useEffect(() => {
+    const retry = () => { if (retryPendingResults()) setStorageRevision(value => value + 1); };
+    const timer = window.setInterval(retry, 10000);
+    window.addEventListener('focus', retry);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', retry); };
+  }, []);
   const [player, setPlayer] = useState(getPlayer);
   const [draftName, setDraftName] = useSavedSetting('player-name', player, isName);
   const [draftOpponent, setDraftOpponent] = useSavedSetting('opponent-name', 'Player 2', isName);
@@ -204,13 +211,13 @@ export default function MarioApp() {
     if (fact) recordSeenKnowledge(viewers, [extraKnowledgeId(fact), ...extraQuizKnowledge(fact)]);
     if (screen === 'game' && session?.submission && round) recordSeenKnowledge(viewers, feedbackKnowledge(round.id));
   }, [screen, versusReady, versusTurn, versus?.submission, round, player, opponentName, quizFormat, championship?.format, standalone?.format, turnScores?.active, session?.submission]);
-  const scores = useMemo(() => getResults().sort((a, b) => Math.max(b.points ?? b.correct, b.opponentPoints ?? b.opponentCorrect ?? 0) - Math.max(a.points ?? a.correct, a.opponentPoints ?? a.opponentCorrect ?? 0) || a.elapsedMs - b.elapsedMs), [screen]);
+  const scores = useMemo(() => getResults().sort((a, b) => Math.max(b.points ?? b.correct, b.opponentPoints ?? b.opponentCorrect ?? 0) - Math.max(a.points ?? a.correct, a.opponentPoints ?? a.opponentCorrect ?? 0) || a.elapsedMs - b.elapsedMs), [screen, storageRevision]);
   const progress = lifetimeProgress(scores, player);
   const rank = getRank(progress.totalEP);
   const nextRank = getNextRank(progress.totalEP);
   const rankProgress = nextRank ? (progress.totalEP - rank.minEP) / (nextRank.minEP - rank.minEP) * 100 : 100;
   const homeTip = useMemo(() => 'Hi, I’m Shroomer! Ready for an adventure? Play together, challenge me, or beat your best score!', []);
-  const championshipScores = useMemo(() => getChampionshipResults(), [screen]);
+  const championshipScores = useMemo(() => getChampionshipResults(), [screen, storageRevision]);
   const chosenChampionshipModes = (Object.keys(MODE_LABELS) as GameMode[]).filter(item => championshipModes.includes(item) && availableModes(section).includes(item));
   const balancedChampionship = championship?.championshipRules === BALANCED_CHAMPIONSHIP;
   const championshipEarned = championship ? championshipStandings(championship.legs.filter(leg => leg.player === player), championship.legs.filter(leg => leg.player === championship.opponent), championship.championshipRules) : [0, 0];
@@ -244,6 +251,8 @@ export default function MarioApp() {
   });
   const [checkpointWarning, setCheckpointWarning] = useState(false);
   const lastCheckpoint = useRef('');
+  const checkpointToRetry = useRef(recoveryCheckpoint);
+  checkpointToRetry.current = recoveryCheckpoint;
   // Persist committed actions before paint: a reload must not race a visible selection.
   useLayoutEffect(() => {
     const inProgress = ['game', 'versus-game', 'championship-handover'].includes(screen) || (screen === 'kart' && kart !== null) || (screen === 'result' && (championship !== null || kart !== null));
@@ -257,6 +266,22 @@ export default function MarioApp() {
     pairVariant, pairCount, trialTarget, huntTimed, huntTargetMode, huntChosenTarget, huntUnlockPairs,
     matchedIds, selectedMatchName, selectedMatchClue, matchMessage, matchMistakes, flippedCards, foundPairs,
     pairMoves, pairLocked, pairMessage, pairScore, pairTimerReady, clueIndex, clueMessage, clueBonus, clueWrongIds, sharedAwards, sharedMatches]);
+  useEffect(() => {
+    if (!checkpointWarning) return;
+    const retry = () => {
+      const checkpoint = checkpointToRetry.current;
+      const active = ['game', 'versus-game', 'championship-handover'].includes(checkpoint.screen)
+        || (checkpoint.screen === 'kart' && checkpoint.kart !== null)
+        || (checkpoint.screen === 'result' && (checkpoint.championship !== null || checkpoint.kart !== null));
+      if (active && saveCheckpoint(checkpoint)) {
+        lastCheckpoint.current = JSON.stringify(checkpoint);
+        setCheckpointWarning(false);
+      }
+    };
+    const timer = window.setInterval(retry, 10000);
+    window.addEventListener('focus', retry);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', retry); };
+  }, [checkpointWarning]);
   const resumeGame = () => {
     if (!pendingResume) return;
     const saved = pendingResume;
@@ -890,8 +915,8 @@ export default function MarioApp() {
   };
 
   return <main className="app mario-app">
-    {checkpointWarning && <p className="review-note" role="alert">This game could not be saved for recovery. Keep this tab open; refreshing may lose your current turn.</p>}
-    {progressStorageProblem() && <p className="review-note" role="alert">Some progress could not be saved on this device. Keep this tab open; unsaved progress may be lost if you close or reload it.</p>}
+    {checkpointWarning && <p className="review-note" role="alert">This game could not be saved for recovery. Keep this tab open; refreshing may lose your current turn. Check your device’s available storage. Do not clear this site’s data.</p>}
+    {(progressStorageProblem() || pendingScoreStorageProblem()) && <p className="review-note" role="alert">Some progress could not be saved on this device. Keep this tab open; unsaved progress may be lost if you close or reload it. Check your device’s available storage. Do not clear this site’s data.</p>}
     {screen === 'home' && <section className="home-screen">
       {pendingResume && <section className="resume-game" aria-label="Unfinished game"><h2>Continue your game?</h2><p>{pendingResume.player} · {pendingResume.kart ? 'Kart Quest' : MODE_LABELS[pendingResume.mode]}{pendingResume.championship ? ' · Championship' : ''}. Your answers and turn are saved. Any running timer includes time away. Starting a new game replaces this saved game.</p><button className="start-btn" onClick={resumeGame}>Resume game</button><button className="back-btn" onClick={() => { if (window.confirm('Discard this unfinished game? Completed records are kept.')) { if (clearCheckpoint()) setPendingResume(null); else setCheckpointWarning(true); } }}>Discard saved game</button></section>}
       <div className="home-header">

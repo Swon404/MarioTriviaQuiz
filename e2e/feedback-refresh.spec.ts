@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 test('whole-bank editorial refresh preserves the answer key and keeps all feedback phone-sized', () => {
   // Keep the entire pre-expansion answer key locked. World additions have their
   // own coverage/history checks; adding them must not rewrite existing records.
-  const baseline = QUESTIONS.filter(q => !/^(world|adventure|platform)-/.test(q.id));
+  const baseline = QUESTIONS.filter(q => !/^(world|adventure|platform|discovery)-/.test(q.id));
   expect(baseline).toHaveLength(191);
   const key = baseline.map(({ id, knowledgeId, prompt, choices, answer, difficulty, sourceUrl }) =>
     // Only the duplicate spin-jump knowledge link changed; retain the original
@@ -17,7 +17,7 @@ test('whole-bank editorial refresh preserves the answer key and keeps all feedba
     // Three source links now point to the Nintendo tips/interview supporting
     // the richer feedback; IDs, questions, choices and answers are unchanged.
     .toBe('77299b5a9b6d7eae0458d7f7317557af251baec7510bfaee08e7016e22e3541b');
-  expect(QUESTIONS).toHaveLength(252);
+  expect(QUESTIONS).toHaveLength(258);
   expect(QUESTIONS.find(q => q.id === 'family-wonder-bubble-spin')!.knowledgeId).toBe('expanded-16');
   for (const q of QUESTIONS) {
     expect(q.explanation.trim().split(/\s+/).length, q.id).toBeLessThanOrEqual(48);

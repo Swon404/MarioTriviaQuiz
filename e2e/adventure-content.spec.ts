@@ -9,13 +9,24 @@ import { ITEM_CLUES } from '../src/mario/itemClues.ts';
 import { CLUE_SUBJECTS } from '../src/mario/clues.ts';
 import { TRACK_CHALLENGES } from '../src/mario/trackChallenges.ts';
 import { createRounds } from '../src/mario/rounds.ts';
+import { DISCOVERY_QUESTIONS } from '../src/mario/discoveryQuestions.ts';
+
+test('new discoveries appear first for returning players across topics and levels', () => {
+  const history = QUESTIONS.filter(q => !q.id.startsWith('discovery-')).map(q => q.knowledgeId);
+  for (const question of DISCOVERY_QUESTIONS) {
+    expect(history).not.toContain(question.knowledgeId);
+    const quiz = createQuiz(question.topic, question.difficulty, 10, seededBotRandom(question.id), history);
+    expect(quiz[0].id).toBe(question.id);
+    expect(question.sourceReview?.status).toBe('source-checked');
+  }
+});
 
 test('two adventure batches add 41 distinct questions, with capacity and fresh-first selection at every level', () => {
   const added = [...ADVENTURE_QUESTIONS, ...PLATFORM_QUESTIONS];
   expect(ADVENTURE_QUESTIONS).toHaveLength(20);
   expect(PLATFORM_QUESTIONS).toHaveLength(21);
   expect(new Set(added.map(q => q.knowledgeId)).size).toBe(41);
-  expect(new Set(QUESTIONS.map(q => q.knowledgeId)).size).toBe(240);
+  expect(new Set(QUESTIONS.map(q => q.knowledgeId)).size).toBe(246);
   const addedIds = added.map(q => q.id);
   const history = QUESTIONS.filter(q => !addedIds.includes(q.id)).map(q => q.knowledgeId);
   for (const q of added) {

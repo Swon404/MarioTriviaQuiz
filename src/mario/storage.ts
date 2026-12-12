@@ -5,6 +5,9 @@ import { syncLifetime, reportProgressStorageProblem } from './lifetimeProgress.t
 const PROFILE_KEY = 'mariotrivia_profile_v1';
 const RESULTS_KEY = 'mariotrivia_results_v1';
 const CHAMPIONSHIPS_KEY = 'mariotrivia_championships_v1';
+const pendingResults = new Map<string, QuizResult>();
+const pendingChampionships = new Map<string, ChampionshipResult>();
+export const pendingScoreStorageProblem = () => pendingResults.size > 0 || pendingChampionships.size > 0;
 
 export type ChampionshipResult = {
   championshipRules?: import('./championship.ts').ChampionshipRules;
@@ -67,15 +70,41 @@ export function getResults(): QuizResult[] {
 export function saveResult(result: QuizResult): void {
   const existing = getResults();
   const lifetime = syncLifetime(existing);
-  if (lifetime.some(item => item.id === result.id)) return;
+  if (lifetime.some(item => item.id === result.id) && !pendingResults.has(result.id)) return;
   syncLifetime([...existing, result]);
-  try {
-    const updated = [result, ...existing];
-    // Older records may still be someone's best in a comparable score group.
-    // Only the explicit cleanup flow may remove them.
-    localStorage.setItem(RESULTS_KEY, JSON.stringify(updated));
-    reportProgressStorageProblem(false);
-  } catch { reportProgressStorageProblem(); }
+  if (!pendingResults.has(result.id)) pendingResults.set(result.id, result);
+  retryPendingResults();
+}
+
+function readForWrite<T>(key: string, read: () => T[]): T[] {
+  const raw = localStorage.getItem(key);
+  const parsed: unknown = raw === null ? [] : JSON.parse(raw);
+  const existing = read();
+  if (!Array.isArray(parsed) || parsed.length !== existing.length) throw new Error('Stored scores need recovery');
+  return existing;
+}
+
+export function retryPendingResults(): boolean {
+  let saved = false;
+  if (pendingResults.size) {
+    try {
+      const existing = readForWrite(RESULTS_KEY, getResults);
+      const updated = [...pendingResults.values()].filter(result => !existing.some(item => item.id === result.id)).reverse().concat(existing);
+      localStorage.setItem(RESULTS_KEY, JSON.stringify(updated));
+      pendingResults.clear();
+      saved = true;
+    } catch { /* The pending queue keeps the storage warning active. */ }
+  }
+  if (pendingChampionships.size) {
+    try {
+      const existing = readForWrite(CHAMPIONSHIPS_KEY, getChampionshipResults);
+      const updated = [...pendingChampionships.values()].filter(result => !existing.some(item => item.id === result.id)).reverse().concat(existing);
+      localStorage.setItem(CHAMPIONSHIPS_KEY, JSON.stringify(updated));
+      pendingChampionships.clear();
+      saved = true;
+    } catch { /* The pending queue keeps the storage warning active. */ }
+  }
+  return saved;
 }
 
 export function getChampionshipResults(): ChampionshipResult[] {
@@ -88,6 +117,6 @@ export function getChampionshipResults(): ChampionshipResult[] {
 export function saveChampionshipResult(result: ChampionshipResult): void {
   const existing = getChampionshipResults();
   if (existing.some(item => item.id === result.id)) return;
-  try { localStorage.setItem(CHAMPIONSHIPS_KEY, JSON.stringify([result, ...existing])); }
-  catch { reportProgressStorageProblem(); }
+  if (!pendingChampionships.has(result.id)) pendingChampionships.set(result.id, result);
+  retryPendingResults();
 }

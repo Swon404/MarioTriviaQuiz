@@ -87,6 +87,50 @@ test('Damaged recovery data is not offered or erased and blocked saves warn', as
   await expect(page.getByText('Correct!', { exact: true })).toBeVisible();
 });
 
+test('a failed recovery save retries the current turn when storage returns', async ({ page }) => {
+  await open(page);
+  await page.evaluate(key => {
+    const original = Storage.prototype.setItem;
+    (window as typeof window & { restoreStorage?: () => void }).restoreStorage = () => { Storage.prototype.setItem = original; };
+    Storage.prototype.setItem = function (name, value) {
+      if (name === key) throw new DOMException('Full', 'QuotaExceededError');
+      return original.call(this, name, value);
+    };
+  }, KEY);
+  await page.getByRole('button', { name: 'Start!', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('saved for recovery');
+  const prompt = await page.locator('.quiz-playing h1').textContent();
+  await page.evaluate(() => {
+    (window as typeof window & { restoreStorage?: () => void }).restoreStorage!();
+    window.dispatchEvent(new Event('focus'));
+  });
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await resume(page);
+  await expect(page.locator('.quiz-playing h1')).toHaveText(prompt!);
+});
+
+test('a failed leaderboard save retries when the phone regains storage', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByRole('button', { name: 'Play Games' })).toBeVisible();
+  await page.evaluate(async () => {
+    const path = '/MarioTriviaQuiz/src/mario/storage.ts';
+    const { saveResult } = await import(path);
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'mariotrivia_results_v1') throw new DOMException('Full', 'QuotaExceededError');
+      return original.call(this, key, value);
+    };
+    try {
+      saveResult({ id: 'retry-phone', player: 'Ada', topic: 'mixed', difficulty: 'explorer', correct: 1, total: 1, points: 1, elapsedMs: 1000, completedAt: '2026-01-01T00:00:00Z' });
+    } finally { Storage.prototype.setItem = original; }
+    window.dispatchEvent(new Event('focus'));
+  });
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mariotrivia_results_v1') ?? '[]').map((item: { id: string }) => item.id))).toEqual(['retry-phone']);
+  await page.reload();
+  await page.getByRole('button', { name: 'High Scores' }).click();
+  await expect(page.getByText('Ada', { exact: true }).first()).toBeVisible();
+});
+
 async function openBoard(page: Page, mode: string) {
   await page.goto('./');
   await page.getByRole('button', { name: 'Play Games' }).click();

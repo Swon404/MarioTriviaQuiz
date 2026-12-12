@@ -8,7 +8,7 @@ import { createRounds, DEFAULT_PAIR_OPTIONS } from '../src/mario/rounds.ts';
 test('World expansion reaches returning players first at every level without replacing old knowledge', () => {
   const old = QUESTIONS.filter(q => !q.id.startsWith('world-'));
   const history = old.map(q => q.knowledgeId);
-  expect(new Set(history).size).toBe(220);
+  expect(new Set(history).size).toBe(226);
   expect(WORLD_QUESTIONS).toHaveLength(20);
   expect(new Set(WORLD_QUESTIONS.map(q => q.knowledgeId)).size).toBe(20);
   for (const q of WORLD_QUESTIONS) {

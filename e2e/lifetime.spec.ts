@@ -131,8 +131,59 @@ test('Full storage retains awards in the tab and retries persistence when storag
     const { lifetimeProgress } = await import(path);
     lifetimeProgress([], 'Ada');
   });
+
   await page.reload();
   await expect(page.getByText('100 points', { exact: true })).toBeVisible();
   await expect(page.getByText('🏆 1 game', { exact: true })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('failed result and championship writes retry without duplicating awards', async ({ page }) => {
+    await page.goto('./');
+    const result = await page.evaluate(async sample => {
+      const path = '/MarioTriviaQuiz/src/mario/storage.ts';
+      const { saveResult, saveChampionshipResult, retryPendingResults } = await import(path);
+      const original = Storage.prototype.setItem;
+      const championship = { id: 'champ', player: 'Ada', topic: 'mixed', difficulty: 'explorer', size: 'quick', games: [], points: 2, completedAt: sample.completedAt };
+      try {
+        Storage.prototype.setItem = function (key, value) {
+          if (key === 'mariotrivia_results_v1' || key === 'mariotrivia_championships_v1') throw new DOMException('Full', 'QuotaExceededError');
+          return original.call(this, key, value);
+        };
+        saveResult(sample);
+        saveResult({ ...sample, points: 999 });
+        saveChampionshipResult(championship);
+      } finally { Storage.prototype.setItem = original; }
+      const retried = retryPendingResults();
+      saveResult(sample);
+      saveChampionshipResult(championship);
+      return { retried, results: JSON.parse(localStorage.getItem('mariotrivia_results_v1')!), championships: JSON.parse(localStorage.getItem('mariotrivia_championships_v1')!), lifetime: JSON.parse(localStorage.getItem('mariotrivia_lifetime_v1')!) };
+    }, sample);
+    expect(result.retried).toBe(true);
+    expect(result.results).toHaveLength(1);
+    expect(result.results[0].points).toBe(100);
+    expect(result.championships).toHaveLength(1);
+    expect(result.lifetime).toHaveLength(1);
+});
+
+test('damaged scores are preserved while other leaderboard writes can succeed', async ({ page }) => {
+  await page.goto('./');
+  const state = await page.evaluate(async sample => {
+    const path = '/MarioTriviaQuiz/src/mario/storage.ts';
+    const { saveResult, saveChampionshipResult, retryPendingResults, pendingScoreStorageProblem } = await import(path);
+    localStorage.setItem('mariotrivia_results_v1', '{damaged');
+    saveResult(sample);
+    saveChampionshipResult({ id: 'champ', player: 'Ada', topic: 'mixed', difficulty: 'explorer', size: 'quick', games: [], points: 2, completedAt: sample.completedAt });
+    const damaged = localStorage.getItem('mariotrivia_results_v1');
+    const championships = JSON.parse(localStorage.getItem('mariotrivia_championships_v1')!);
+    const warning = pendingScoreStorageProblem();
+    localStorage.setItem('mariotrivia_results_v1', '[]');
+    retryPendingResults();
+    return { damaged, championships, warning, remaining: pendingScoreStorageProblem(), results: JSON.parse(localStorage.getItem('mariotrivia_results_v1')!) };
+  }, sample);
+  expect(state.damaged).toBe('{damaged');
+  expect(state.championships).toHaveLength(1);
+  expect(state.warning).toBe(true);
+  expect(state.remaining).toBe(false);
+  expect(state.results).toHaveLength(1);
 });

@@ -137,9 +137,9 @@ test('Explore opens searchable source-checked Learning Zone cards', async ({ pag
   await page.getByRole('button', { name: 'Explore Learning Zone' }).click();
   await expect(page.getByRole('heading', { name: 'Learning Zone' })).toBeVisible();
   const reviewed = QUESTIONS.filter(question => question.sourceReview?.status === 'source-checked');
-  expect(reviewed.length).toBe(252);
+  expect(reviewed.length).toBe(258);
   await expect(page.locator('.learning-topic-card')).toHaveCount(reviewed.length);
-  await expect(page.getByRole('link', { name: 'Read Nintendo’s guide' })).toHaveCount(224);
+  await expect(page.getByRole('link', { name: 'Read Nintendo’s guide' })).toHaveCount(230);
   await expect(page.getByRole('link', { name: 'Read Mario Wiki guide' })).toHaveCount(27);
   await expect(page.getByRole('link', { name: 'Read App Store guide' })).toHaveAttribute('href', 'https://apps.apple.com/at/story/id1555639062?l=en-GB');
   await page.getByLabel('Search learning cards').fill('tiled roof');

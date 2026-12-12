@@ -10,6 +10,7 @@ import { ADVENTURE_QUESTIONS } from './adventureQuestions.ts';
 import { PLATFORM_QUESTIONS } from './platformQuestions.ts';
 import { withCompletedOriginalReview } from './originalReview.ts';
 import { withPlayfulFeedback } from './playfulFeedback.ts';
+import { DISCOVERY_QUESTIONS } from './discoveryQuestions.ts';
 
 export type Difficulty = 'explorer' | 'scientist' | 'professor';
 export type Topic = 'mario' | 'kart';
@@ -188,6 +189,7 @@ export const QUESTIONS: readonly TriviaQuestion[] = [
   ...FAMILY_QUESTIONS,
   ...WORLD_QUESTIONS,
   ...ADVENTURE_QUESTIONS,
+  ...DISCOVERY_QUESTIONS,
   ...PLATFORM_QUESTIONS,
 ].map(question => withVariedFunFacts([withPlayfulFeedback(withCompletedOriginalReview({ ...question, difficulty: LEVEL_REVIEW[question.id] ?? question.difficulty, knowledgeId: canonicalKnowledge(KNOWLEDGE_EQUIVALENTS[question.id] ?? question.knowledgeId) }))], () => 0)[0]);
 

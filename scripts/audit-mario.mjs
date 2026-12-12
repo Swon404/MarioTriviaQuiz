@@ -138,8 +138,8 @@ const computerRounds = createRounds('quiz', 'mario', 'explorer').slice(0, 3);
 assert.deepEqual(computerChampionshipAnswers(computerRounds, 'explorer', () => 0), computerRounds.map(round => round.question.answer));
 assert.ok(computerChampionshipAnswers(computerRounds, 'explorer', () => 0.99).every((answer, index) => answer !== computerRounds[index].question.answer));
 
-assert.equal(QUESTIONS.length, 252, '191 existing questions plus 61 reviewed additions');
-assert.equal(new Set(QUESTIONS.map(question => question.knowledgeId)).size, 240, 'One older bubble-spin duplicate is now shared knowledge');
+assert.equal(QUESTIONS.length, 258, 'Existing questions plus six source-checked discoveries');
+assert.equal(new Set(QUESTIONS.map(question => question.knowledgeId)).size, 246, 'Equivalent questions share knowledge');
 const finalReviewIds = ORIGINAL_REVIEW_GROUPS.flatMap(([, ids]) => ids);
 assert.equal(finalReviewIds.length, 75);
 assert.equal(new Set(finalReviewIds).size, 75, 'Review groups cannot hide duplicate records');
