@@ -7,10 +7,12 @@ export default function OrderLeaderboards() {
   const [, refresh] = useState(0);
   const records = getOrderTimes();
   const keyFor = orderTimeKey;
-  return <section><h3>Game Order · fastest times</h3><p>Tables separate challenge, tile count and ruleset. Current times combine the old Rookie, Pro and Legend labels. Legacy times keep their levels because they used smaller title pools and may include restarts.</p>
-    {!records.length && <p>No Game Order times yet.</p>}
-    <p>Replay is available for newly recorded rounds; older times have no recording.</p>
-    <ScoreCleanup kind="order" onChange={() => refresh(value => value + 1)} />
+  return <section><h3>Game Order · fastest times</h3>
+    {!records.length ? <p>Finish Game Order to set a record.</p> : <>
+      <p>Your fastest 5 times for each setup.</p>
+      <details><summary>About these times</summary><p>Times are grouped by challenge and tile count. Older game rules have separate tables. Tap Replay to watch a saved run.</p></details>
+    </>}
+    <ScoreCleanup kind="order" hasRecords={records.length > 0} onChange={() => refresh(value => value + 1)} />
     {[...new Set(records.map(keyFor))].map(key => {
       const group = records.filter(item => keyFor(item) === key).sort((a, b) => a.elapsedMs - b.elapsedMs || a.attempts - b.attempts);
       const first = group[0];

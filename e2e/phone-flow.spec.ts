@@ -79,6 +79,42 @@ test('Game Order preserves old scores and saves a time without its replay when s
   expect(result.records[0].replay).toBeUndefined();
 });
 
+test('empty high scores uses short prompts without replay explanations or cleanup buttons', async ({ page }) => {
+  await page.route('https://*.supabase.co/**', route => route.fulfill({ contentType: 'application/json', body: '[]' }));
+  await page.goto('./');
+  await page.getByRole('button', { name: 'High Scores' }).click();
+  await expect(page.getByText('Finish a game to see your scores.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Finish a timed Hunt or Time Trial round to set a record.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Finish Game Order to set a record.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Keep best per setup' })).toHaveCount(0);
+  await expect(page.getByText('About these times', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Replay is available for newly recorded rounds', { exact: false })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('heading', { name: 'Match & Hunt · fastest times' }).locator('..').screenshot({ path: test.info().outputPath('short-empty-scores.png') });
+});
+
+test('score details stay optional and Undo remains available when only a cleanup backup exists', async ({ page }) => {
+  await page.route('https://*.supabase.co/**', route => route.fulfill({ contentType: 'application/json', body: '[]' }));
+  await page.goto('./');
+  await page.evaluate(() => {
+    const item = { id: 'saved-before-cleanup', player: 'Dad', difficulty: 'explorer', challenge: 'easy', tiles: 4, ruleset: 'order-v3', elapsedMs: 12000, attempts: 1, completedAt: '2026-11-14T12:00:00Z' };
+    localStorage.setItem('mariotrivia_order_times_v1_cleanup_backup', JSON.stringify([item]));
+  });
+  await page.getByRole('button', { name: 'High Scores' }).click();
+  const section = page.getByRole('heading', { name: 'Game Order · fastest times' }).locator('..');
+  await expect(section.getByRole('button', { name: 'Keep best per setup' })).toHaveCount(0);
+  await section.getByRole('button', { name: 'Undo cleanup' }).click();
+  await expect(section.locator('li')).toContainText('Dad');
+  await expect(section.locator('li')).toContainText('12.0s');
+  await expect(section.getByText('Your fastest 5 times for each setup.', { exact: true })).toBeVisible();
+  await expect(section.locator('details')).not.toHaveAttribute('open', '');
+  await expect(section.getByText('Times are grouped by challenge and tile count.', { exact: false })).not.toBeVisible();
+  await section.getByText('About these times', { exact: true }).click();
+  await expect(section.getByText('Times are grouped by challenge and tile count.', { exact: false })).toBeVisible();
+  await expect(section.getByRole('button', { name: 'Keep best per setup' })).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mariotrivia_order_times_v1')!)[0].id)).toBe('saved-before-cleanup');
+});
+
 for (const game of ['Quiz Battle', 'Game Order', 'Match & Hunt', 'Clue Match Up', 'Clue Duel', 'Track Finder', 'Category Finder']) {
   test(`${game} has phone-sized controls and no horizontal overflow`, async ({ page }) => {
     await page.goto('./');

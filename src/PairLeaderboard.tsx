@@ -10,10 +10,12 @@ export function PairTimeList({ records, currentId }: { records: PairTime[]; curr
 export default function PairLeaderboards() {
   const [, refresh] = useState(0);
   const records = getPairTimes();
-  return <section><h3>Match &amp; Hunt · fastest times</h3><p>Human first attempts only. Different targets share a table when the board size, number to find and unlock setting match. Each player can have more than one time.</p>
-    {!records.length && <p>No timed matching records yet.</p>}
-    <p>Replay is available for newly recorded rounds; older times have no recording.</p>
-    <ScoreCleanup kind="pairs" onChange={() => refresh(value => value + 1)} />
+  return <section><h3>Match &amp; Hunt · fastest times</h3>
+    {!records.length ? <p>Finish a timed Hunt or Time Trial round to set a record.</p> : <>
+      <p>Your fastest 5 times for each setup.</p>
+      <details><summary>About these times</summary><p>First attempts only—no Shroomer or practice runs. Different targets count together when the settings match. Tap Replay to watch a saved run.</p></details>
+    </>}
+    <ScoreCleanup kind="pairs" hasRecords={records.length > 0} onChange={() => refresh(value => value + 1)} />
     {[...new Set(records.map(pairTimeKey))].map(key => {
       const group = records.filter(item => pairTimeKey(item) === key).sort((a, b) => a.elapsedMs - b.elapsedMs || a.moves - b.moves);
       const first = group[0];

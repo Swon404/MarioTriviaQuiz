@@ -1192,13 +1192,13 @@ export default function MarioApp() {
     </section>}
 
     {screen === 'scores' && <section className="high-scores-screen">
-      <div className="high-scores-header"><button className="back-btn" onClick={() => setScreen('hub')}>← Back to games</button><div><h2>🏆 High Scores</h2><p>Your finished games</p></div></div>
-      {scores.filter(result => !result.championshipLeg).length === 0 ? <p>No completed games yet.</p> : <FinishedScoreTables records={scores.filter(result => !result.championshipLeg)} />}
+      <div className="high-scores-header"><button className="back-btn" onClick={() => setScreen('hub')}>← Back to games</button><div><h2>🏆 High Scores</h2><p>Your scores and shared leaderboards</p></div></div>
+      {scores.filter(result => !result.championshipLeg).length === 0 ? <p>Finish a game to see your scores.</p> : <FinishedScoreTables records={scores.filter(result => !result.championshipLeg)} />}
       <OnlineLeaderboard />
       <PairLeaderboards />
       <OrderLeaderboards />
       <ProgressBackup />
-      <h3>Championships</h3>{championshipScores.length === 0 ? <p>No completed championships yet.</p> : <FinishedScoreTables records={championshipScores} />}
+      <h3>Championships</h3>{championshipScores.length === 0 ? <p>Finish a championship to see your score.</p> : <FinishedScoreTables records={championshipScores} />}
     </section>}
 
     {screen === 'explore' && <section className="mario-learning-zone">

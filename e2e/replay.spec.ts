@@ -101,10 +101,10 @@ test('Replay plays selections and completion on a phone; cleanup confirms and ca
   await page.screenshot({ path: 'test-results/replay-phone.png', fullPage: true });
   await replay.getByRole('button', { name: 'Back', exact: false }).click();
   page.once('dialog', dialog => dialog.dismiss());
-  await table.getByRole('button', { name: 'Keep best per table' }).click();
+  await table.getByRole('button', { name: 'Keep best per setup' }).click();
   await expect(table.locator('.order-leaderboard li')).toHaveCount(2);
   page.once('dialog', dialog => dialog.accept());
-  await table.getByRole('button', { name: 'Keep best per table' }).click();
+  await table.getByRole('button', { name: 'Keep best per setup' }).click();
   await expect(table.locator('.order-leaderboard li')).toHaveCount(1);
   await table.getByRole('button', { name: 'Undo cleanup' }).click();
   await expect(table.locator('.order-leaderboard li')).toHaveCount(2);
