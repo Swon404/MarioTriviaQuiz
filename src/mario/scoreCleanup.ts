@@ -14,6 +14,16 @@ const groupKey = (record: Record) => 'variant' in record ? pairTimeKey(record)
   : orderTimeKey(record);
 const attempts = (record: Record) => 'moves' in record ? record.moves : record.attempts;
 
+export function removeAllTimedRecords(): boolean {
+  try {
+    for (const kind of ['order', 'pairs'] as const) {
+      localStorage.removeItem(keyFor(kind));
+      localStorage.removeItem(keyFor(kind) + '_cleanup_backup');
+    }
+    return true;
+  } catch { return false; }
+}
+
 export function hasCleanupBackup(kind: TimedGame): boolean {
   try { return localStorage.getItem(keyFor(kind) + '_cleanup_backup') !== null; } catch { return false; }
 }

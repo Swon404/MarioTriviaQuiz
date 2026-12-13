@@ -67,6 +67,9 @@ lifetime progress. See the [rules and acceptance plan](docs/mario-board-race-pla
   show the actual boards, selections, targets and clock. Restarted boards are practice.
 - Result history is not silently trimmed. Confirmed keep-best cleanup has Undo;
   lifetime awards use a separate ledger to prevent duplicate credit.
+- High Scores shows timed Game Order, timed Match & Hunt and community boards.
+  Remove all local times permanently removes their local records, replays and
+  cleanup backups after confirmation, without changing points, other scores or online times.
 - High Scores offers [progress backup and merge](docs/progress-backup-2026-10-29.md),
   including lifetime progress, results, Kart Quest history, timed replays and learning history.
   Active games and device settings are excluded. Existing record IDs win on merge.

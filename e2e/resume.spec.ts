@@ -128,7 +128,8 @@ test('a failed leaderboard save retries when the phone regains storage', async (
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mariotrivia_results_v1') ?? '[]').map((item: { id: string }) => item.id))).toEqual(['retry-phone']);
   await page.reload();
   await page.getByRole('button', { name: 'High Scores' }).click();
-  await expect(page.getByText('Ada', { exact: true }).first()).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mariotrivia_results_v1')!)[0].player)).toBe('Ada');
+  await expect(page.getByText('Ada', { exact: true })).toHaveCount(0);
 });
 
 async function openBoard(page: Page, mode: string) {

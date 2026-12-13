@@ -45,7 +45,7 @@ test('human Game Order and board-only championships combine levels but retain ac
   expect(scoreGroupKey({ ...boards, format: 'computer', difficulty: 'professor' })).not.toBe(scoreGroupKey({ ...boards, format: 'computer' }));
 });
 
-test('phone score page shows comparable Top 5, separate unchanged history and both championship players', async ({ page }) => {
+test('phone score page shows timed boards while preserving other game history', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 740 });
   await page.goto('./');
   const records: QuizResult[] = Array.from({ length: 7 }, (_, i) => ({ ...quiz, id: `q${i}`, player: `Player ${i}`, points: i }));
@@ -57,15 +57,12 @@ test('phone score page shows comparable Top 5, separate unchanged history and bo
   }, { records, champs });
   await page.reload();
   await page.getByRole('button', { name: 'High Scores' }).click();
-  const tables = page.locator('.finished-score-group');
-  await expect(tables).toHaveCount(2);
-  await expect(tables.first().locator('li')).toHaveCount(5);
-  await expect(tables.first().locator('li').first()).toContainText('Player 6');
-  await expect(page.locator('.legacy-score-history')).toContainText('999 points');
-  await expect(tables.last().locator('li').first()).toContainText('Best score: Blaize · 5 points');
-  await expect(tables.last().locator('li').first()).toContainText('1–5 points');
+  await expect(page.locator('.finished-score-group, .legacy-score-history')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Game Order · fastest times' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Match & Hunt · fastest times' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mariotrivia_results_v1')!))).toEqual(records);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mariotrivia_championships_v1')!))).toEqual(champs);
 });
 
 test('resuming an older unfinished game does not relabel its points as new scoring', async ({ page }) => {
@@ -90,6 +87,7 @@ test('resuming an older unfinished game does not relabel its points as new scori
   await page.getByRole('button', { name: 'See result', exact: true }).click();
   await page.getByRole('button', { name: 'High Scores' }).click();
   await expect(page.locator('.finished-score-group')).toHaveCount(0);
-  await expect(page.locator('.legacy-score-history')).toContainText('109 points');
+  await expect(page.locator('.legacy-score-history')).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mariotrivia_results_v1')!)[0].points)).toBe(109);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mariotrivia_results_v1')!)[0].scoringVersion)).toBeUndefined();
 });

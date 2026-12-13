@@ -11,7 +11,7 @@ import { recentKnowledge, recordSeenKnowledge } from './mario/questionHistory.ts
 import { extraKnowledgeId } from './mario/funFacts.ts';
 import { extraQuizKnowledge } from './mario/extraKnowledge.ts';
 import { feedbackKnowledge } from './mario/feedbackKnowledge.ts';
-import { getChampionshipResults, getPlayer, getResults, pendingScoreStorageProblem, retryPendingResults, saveChampionshipResult, savePlayer, saveResult, type ChampionshipResult, type QuizResult } from './mario/storage.ts';
+import { getPlayer, getResults, pendingScoreStorageProblem, retryPendingResults, saveChampionshipResult, savePlayer, saveResult, type ChampionshipResult, type QuizResult } from './mario/storage.ts';
 import { championshipSizeLabel, championshipTrialTarget, randomChampionshipModes, CHAMPIONSHIP_SIZES, BALANCED_CHAMPIONSHIP, championshipAward, championshipStandings, type ChampionshipRules, championshipRoundCount, championshipScoring, computerChampionshipAnswers, createChampionshipRounds, type ChampionshipSize } from './mario/championship.ts';
 import { BOOSTER_COURSES, BOOSTER_SOURCE } from './mario/courses.ts';
 import { WORLD_COURSES } from './mario/worldTracks.ts';
@@ -35,7 +35,7 @@ import LearningCards, { LearningFeedback } from './LearningCards.tsx';
 import PairLeaderboards, { PairTimeList } from './PairLeaderboard.tsx';
 import OrderLeaderboards from './OrderLeaderboards.tsx';
 import OnlineLeaderboard from './OnlineLeaderboard.tsx';
-import FinishedScoreTables from './FinishedScoreTables.tsx';
+import { removeAllTimedRecords } from './mario/scoreCleanup.ts';
 import { SCORE_VERSION, scoreConfiguration, scoreUsesLevel } from './mario/scoreGroups.ts';
 import type { ReplayFrame } from './mario/replay.ts';
 import { pairConfiguration, pairLeaderboard, savePairTime, getPairTimes, pairTimeKey } from './mario/pairTimes.ts';
@@ -76,6 +76,8 @@ const DIFFICULTY_LABELS: Record<Difficulty, string> = {
 
 export default function MarioApp() {
   const [storageRevision, setStorageRevision] = useState(0);
+  const [timedScoresRevision, setTimedScoresRevision] = useState(0);
+  const [timedScoresMessage, setTimedScoresMessage] = useState('');
   useEffect(() => {
     const retry = () => { if (retryPendingResults()) setStorageRevision(value => value + 1); };
     const timer = window.setInterval(retry, 10000);
@@ -217,7 +219,6 @@ export default function MarioApp() {
   const nextRank = getNextRank(progress.totalEP);
   const rankProgress = nextRank ? (progress.totalEP - rank.minEP) / (nextRank.minEP - rank.minEP) * 100 : 100;
   const homeTip = useMemo(() => 'Hi, I’m Shroomer! Ready for an adventure? Play together, challenge me, or beat your best score!', []);
-  const championshipScores = useMemo(() => getChampionshipResults(), [screen, storageRevision]);
   const chosenChampionshipModes = (Object.keys(MODE_LABELS) as GameMode[]).filter(item => championshipModes.includes(item) && availableModes(section).includes(item));
   const balancedChampionship = championship?.championshipRules === BALANCED_CHAMPIONSHIP;
   const championshipEarned = championship ? championshipStandings(championship.legs.filter(leg => leg.player === player), championship.legs.filter(leg => leg.player === championship.opponent), championship.championshipRules) : [0, 0];
@@ -938,7 +939,7 @@ export default function MarioApp() {
       <nav className="home-menu">
         <button className="menu-btn primary" onClick={() => setScreen('hub')}><span className="menu-icon">🎮</span><span><span className="menu-label">Play Games</span><span className="menu-desc">Choose a game, then pick your challenge.</span></span></button>
         <button className="menu-btn" aria-label="Explore Learning Zone" onClick={() => setScreen('explore')}><span className="menu-icon">🔍</span><span><span className="menu-label">Explore</span><span className="menu-desc">Search learning cards and explore the track guide.</span></span></button>
-        <button className="menu-btn" onClick={() => setScreen('scores')}><span className="menu-icon">🏆</span><span><span className="menu-label">High Scores</span><span className="menu-desc">See your finished games.</span></span></button>
+        <button className="menu-btn" onClick={() => setScreen('scores')}><span className="menu-icon">🏆</span><span><span className="menu-label">High Scores</span><span className="menu-desc">See your fastest times.</span></span></button>
       </nav>
       <button className="voice-settings-toggle" onClick={() => setShowVoiceSettings(value => !value)} aria-expanded={showVoiceSettings}>⚙️ Voice Settings</button>
       {showVoiceSettings && <div className="voice-settings-panel"><h3>🔊 Voice Settings</h3>{speechAvailable() ? <><label className="voice-setting-label">Voice<select className="voice-select" value={selectedVoice} onChange={event => { setSelectedVoice(event.target.value); setVoiceName(event.target.value); }}><option value="">Browser default</option>{voices.map(voice => <option key={`${voice.name}-${voice.lang}`} value={voice.name}>{voice.name} ({voice.lang})</option>)}</select></label><label className="voice-setting-label">Speed: {speechRate.toFixed(1)}x<input className="voice-range" type="range" min="0.5" max="2" step="0.1" value={speechRate} onChange={event => { const rate = Number(event.target.value); setRate(rate); setSpeechRate(rate); }} /></label><button className="start-btn" onClick={() => speakText('Hello! Ready for a Mario challenge?')}>🔊 Test Voice</button></> : <p>Voice reading is not available in this browser.</p>}</div>}
@@ -1192,13 +1193,20 @@ export default function MarioApp() {
     </section>}
 
     {screen === 'scores' && <section className="high-scores-screen">
-      <div className="high-scores-header"><button className="back-btn" onClick={() => setScreen('hub')}>← Back to games</button><div><h2>🏆 High Scores</h2><p>Your scores and shared leaderboards</p></div></div>
-      {scores.filter(result => !result.championshipLeg).length === 0 ? <p>Finish a game to see your scores.</p> : <FinishedScoreTables records={scores.filter(result => !result.championshipLeg)} />}
+      <div className="high-scores-header"><button className="back-btn" onClick={() => setScreen('hub')}>← Back to games</button><div><h2>🏆 High Scores</h2><p>Fastest times on this device and online</p></div></div>
+      <OrderLeaderboards key={`order-${timedScoresRevision}`} />
+      <PairLeaderboards key={`pairs-${timedScoresRevision}`} />
+      <section className="score-cleanup">
+        <button className="back-btn" onClick={() => {
+          if (!window.confirm('Remove all Game Order and timed Match & Hunt records, replays and cleanup backups from this device? This cannot be undone. Your points, other scores and online times will stay.')) return;
+          const removed = removeAllTimedRecords();
+          setTimedScoresRevision(value => value + 1);
+          setTimedScoresMessage(removed ? 'All local timed records and replays removed. Your points and online times are unchanged.' : 'Some timed records could not be removed. Check this device’s storage and try again.');
+        }}>Remove all local times</button>
+        {timedScoresMessage && <p role="status">{timedScoresMessage}</p>}
+      </section>
       <OnlineLeaderboard />
-      <PairLeaderboards />
-      <OrderLeaderboards />
       <ProgressBackup />
-      <h3>Championships</h3>{championshipScores.length === 0 ? <p>Finish a championship to see your score.</p> : <FinishedScoreTables records={championshipScores} />}
     </section>}
 
     {screen === 'explore' && <section className="mario-learning-zone">

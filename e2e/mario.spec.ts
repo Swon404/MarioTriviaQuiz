@@ -88,15 +88,13 @@ test('completed results survive reload and stay in a separate storage namespace'
   await expect(page.getByText('Nice work, Blaize!')).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: 'High Scores' }).click();
-  await expect(page.locator('.score-list li')).toHaveCount(1);
-  await expect(page.locator('.score-list')).toContainText('Blaize');
-  await expect(page.locator('.score-list')).toContainText('Rookie');
+  await expect(page.locator('.score-list')).toHaveCount(0);
   const keys = await page.evaluate(() => Object.keys(localStorage));
   expect(keys).toContain('mariotrivia_results_v1');
   expect(keys.some(key => key.startsWith('elementalquiz_'))).toBe(false);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mariotrivia_results_v1') || '[]')[0].topic)).toBe('mixed');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mariotrivia_results_v1') || '[]')[0].scoringVersion)).toBe('simple-points-v2');
-  await expect(page.locator('.finished-score-group h4')).toContainText('Top 5');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mariotrivia_results_v1')!)[0].player)).toBe('Blaize');
 });
 
 test('quiz remains readable on a narrow phone screen', async ({ page }) => {
@@ -195,7 +193,8 @@ test('Match & Hunt relaxed mode keeps cards hidden and scores every pair on one 
   await expect(page.getByText('Nice work, Player!')).toBeVisible();
   await expect(page.locator('.result-card')).toContainText('1/1');
   await page.getByRole('button', { name: 'High Scores' }).click();
-  await expect(page.locator('.score-list')).toContainText('Match & Hunt · Hunt');
+  await expect(page.locator('.score-list')).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mariotrivia_results_v1')!)[0].variant)).toBe('hunt');
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });
 
@@ -556,7 +555,8 @@ test('two-player Quiz Battle alternates hidden turns and saves both scores', asy
   await expect(page.getByText('MATCH COMPLETE')).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: 'High Scores' }).click();
-  await expect(page.locator('.score-list')).toContainText('Ada vs Ben');
+  await expect(page.locator('.score-list')).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mariotrivia_results_v1')!)[0])).toMatchObject({ player: 'Ada', opponent: 'Ben' });
 });
 
 test('Shroomer Quiz Battle shows its choices then answers automatically after one second', async ({ page }) => {
@@ -632,8 +632,8 @@ test('solo championship carries points into one Clue Match Up board and saves th
   expect(saved[0].points).toBe(7);
   expect(saved[0].games.map((game: { correct: number }) => game.correct)).toEqual([3, 1]);
   await page.getByRole('button', { name: 'High Scores' }).click();
-  await expect(page.getByText('Championships')).toBeVisible();
-  await expect(page.locator('.score-list').last()).toContainText('7 points');
+  await expect(page.getByRole('heading', { name: 'Championships' })).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mariotrivia_championships_v1')!)[0].points)).toBe(7);
   await page.getByRole('button', { name: 'Back to games' }).click();
   await page.getByRole('button', { name: 'Home' }).click();
   await expect(page.getByText('7 points', { exact: true })).toBeVisible();

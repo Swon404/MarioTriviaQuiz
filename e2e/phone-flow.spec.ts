@@ -83,7 +83,7 @@ test('empty high scores uses short prompts without replay explanations or cleanu
   await page.route('https://*.supabase.co/**', route => route.fulfill({ contentType: 'application/json', body: '[]' }));
   await page.goto('./');
   await page.getByRole('button', { name: 'High Scores' }).click();
-  await expect(page.getByText('Finish a game to see your scores.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Fastest times on this device and online', { exact: true })).toBeVisible();
   await expect(page.getByText('Finish a timed Hunt or Time Trial round to set a record.', { exact: true })).toBeVisible();
   await expect(page.getByText('Finish Game Order to set a record.', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Keep best per setup' })).toHaveCount(0);
@@ -113,6 +113,68 @@ test('score details stay optional and Undo remains available when only a cleanup
   await expect(section.getByText('Times are grouped by challenge and tile count.', { exact: false })).toBeVisible();
   await expect(section.getByRole('button', { name: 'Keep best per setup' })).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mariotrivia_order_times_v1')!)[0].id)).toBe('saved-before-cleanup');
+});
+
+test('remove all local times confirms and clears timed records and backups without touching other progress', async ({ page }) => {
+  await page.route('https://*.supabase.co/**', route => route.fulfill({ contentType: 'application/json', body: '[]' }));
+  await page.goto('./');
+  const saved = await page.evaluate(() => {
+    const order = { id: 'order', player: 'Dad', difficulty: 'explorer', challenge: 'easy', tiles: 4, ruleset: 'order-v3', elapsedMs: 12000, attempts: 1, completedAt: '2026-01-01', replay: { title: 'Order replay' } };
+    const pair = { id: 'pair', player: 'Dad', difficulty: 'explorer', ruleset: 'pairs-v1', variant: 'time-trial', pairs: 12, goal: 5, target: null, unlockPairs: 0, elapsedMs: 13000, moves: 5, completedAt: '2026-01-01', replay: { title: 'Pair replay' } };
+    const data: Record<string, string> = {
+      mariotrivia_order_times_v1: JSON.stringify([order]),
+      mariotrivia_pair_times_v1: JSON.stringify([pair]),
+      mariotrivia_order_times_v1_cleanup_backup: JSON.stringify([order]),
+      mariotrivia_pair_times_v1_cleanup_backup: JSON.stringify([pair]),
+      mariotrivia_results_v1: JSON.stringify([{ id: 'quiz', player: 'Dad', correct: 1, total: 1 }]),
+      mariotrivia_championships_v1: JSON.stringify([{ id: 'champ', player: 'Dad', points: 2, games: [] }]),
+      mariotrivia_lifetime_v1: JSON.stringify([{ id: 'quiz', player: 'Dad', correct: 1, total: 1 }]),
+      mushroom_online_queue_v1: JSON.stringify([{ run: 'waiting', kind: 'order' }]),
+    };
+    for (const [key, value] of Object.entries(data)) localStorage.setItem(key, value);
+    return data;
+  });
+  await page.getByRole('button', { name: 'High Scores' }).click();
+  await expect(page.getByText('12.0s', { exact: true })).toBeVisible();
+  await expect(page.getByText('13.0s', { exact: true })).toBeVisible();
+  const remove = page.getByRole('button', { name: 'Remove all local times' });
+  page.once('dialog', dialog => dialog.dismiss());
+  await remove.click();
+  expect(await page.evaluate(() => localStorage.getItem('mariotrivia_order_times_v1'))).toBe(saved.mariotrivia_order_times_v1);
+  page.once('dialog', dialog => dialog.accept());
+  await remove.click();
+  await expect(page.getByText('All local timed records and replays removed.', { exact: false })).toBeVisible();
+  await expect(page.getByText('12.0s', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('13.0s', { exact: true })).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('button', { name: 'High Scores' }).click();
+  await expect(page.getByRole('button', { name: 'Undo cleanup' })).toHaveCount(0);
+  const after = await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])), Object.keys(saved));
+  for (const key of Object.keys(saved)) {
+    if (key.includes('_times_v1')) expect(after[key], key).toBeNull();
+    else expect(after[key], key).toBe(saved[key]);
+  }
+});
+
+test('remove all local times reports a storage failure and permits retry', async ({ page }) => {
+  await page.goto('./');
+  await page.evaluate(() => {
+    localStorage.setItem('mariotrivia_pair_times_v1', '[]');
+    const remove = Storage.prototype.removeItem;
+    (window as typeof window & { restoreRemove?: () => void }).restoreRemove = () => { Storage.prototype.removeItem = remove; };
+    Storage.prototype.removeItem = function (key) {
+      if (key === 'mariotrivia_pair_times_v1') throw new DOMException('Blocked', 'SecurityError');
+      return remove.call(this, key);
+    };
+  });
+  await page.getByRole('button', { name: 'High Scores' }).click();
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Remove all local times' }).click();
+  await expect(page.getByText('Some timed records could not be removed.', { exact: false })).toBeVisible();
+  await page.evaluate(() => (window as typeof window & { restoreRemove?: () => void }).restoreRemove!());
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Remove all local times' }).click();
+  await expect(page.getByText('All local timed records and replays removed.', { exact: false })).toBeVisible();
 });
 
 for (const game of ['Quiz Battle', 'Game Order', 'Match & Hunt', 'Clue Match Up', 'Clue Duel', 'Track Finder', 'Category Finder']) {
