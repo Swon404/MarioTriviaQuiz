@@ -16,12 +16,12 @@
   --radius-sm: 10px;
 }
 
-.mario-app { isolation: isolate; }
+.mario-app { isolation: isolate; min-width: 0; }
 body:has(.mario-app) {
   background-color: #49334f;
   background-image:
     linear-gradient(180deg, rgba(66, 35, 63, .58), rgba(55, 34, 60, .78)),
-    url('/platform-landscape.png');
+    url('/MarioTriviaQuiz/platform-landscape.png');
   background-position: center, center 40%;
   background-size: cover;
   background-attachment: fixed;

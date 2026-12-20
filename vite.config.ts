@@ -5,9 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig({
   base: '/MarioTriviaQuiz/',
   define: { 'import.meta.env.VITE_BUILD_VERSION': JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? `local-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`) },
-  build: { rolldownOptions: { output: { codeSplitting: { groups: [
-    { name: 'react', test: /node_modules[\\/](?:react|react-dom|scheduler)[\\/]/ },
-  ] } } } },
+  build: { modulePreload: false },
   plugins: [
     react(),
     VitePWA({

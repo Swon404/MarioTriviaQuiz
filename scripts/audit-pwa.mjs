@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve, sep, extname } from 'node:path';
-import { chromium, expect } from '@playwright/test';
+import { chromium, webkit, expect } from '@playwright/test';
 
 // Exercise the actual production worker, including a second tab and an offline
 // navigation. A changed worker comment models a newly published SW byte version.
@@ -74,5 +74,20 @@ try {
   console.log('Production PWA: real update waits during play, second-tab update preserves active board, icons load and offline Hunt starts with storage intact.');
 } finally {
   await browser.close();
+  const phone = await webkit.launch();
+  try {
+    const context = await phone.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(url);
+    await expect(page.getByRole('button', { name: 'Play Games' })).toBeVisible();
+    const cssRules = await page.locator('link[rel="stylesheet"]').evaluateAll(links =>
+      links.reduce((total, link) => total + (link.sheet?.cssRules.length ?? 0), 0));
+    assert.ok(cssRules > 0, 'Production CSS must load in iPhone WebKit');
+    assert.deepEqual(errors, [], 'Production modules must load in iPhone WebKit');
+  } finally {
+    await phone.close();
+  }
   await new Promise(resolve => server.close(resolve));
 }
