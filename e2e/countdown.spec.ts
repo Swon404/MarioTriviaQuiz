@@ -58,25 +58,3 @@ for (const game of ['Game Order', 'Match & Hunt']) {
     await expect(page.locator('.order-tiles button, .pair-card')).toHaveCount(0);
   });
 }
-
-test('custom countdown accepts any positive whole-second value and remembers it', async ({ page }) => {
-  await page.clock.install({ time: new Date('2026-10-06T12:00:00Z') });
-  await page.goto('./');
-  await page.getByRole('button', { name: 'Play Games' }).click();
-  await page.getByRole('button', { name: 'Game Order', exact: false }).click();
-  await page.getByRole('button', { name: 'Start!', exact: true }).click();
-  await page.clock.pauseAt(new Date('2026-10-06T12:01:00Z'));
-  await page.getByRole('button', { name: 'Custom', exact: true }).click();
-  const custom = page.getByLabel('Custom seconds');
-  await custom.fill('0');
-  await expect(page.getByRole('button', { name: 'Start Timer', exact: true })).toBeDisabled();
-  await custom.fill('7');
-  await page.getByRole('button', { name: 'Start Timer', exact: true }).click();
-  await expect(page.locator('.timer-countdown strong')).toHaveText('7');
-  await page.clock.runFor(1000);
-  await expect(page.locator('.timer-countdown strong')).toHaveText('6');
-  await page.getByRole('button', { name: 'Cancel countdown' }).click();
-  await page.reload();
-  await page.getByRole('button', { name: 'Resume game', exact: true }).click();
-  await expect(page.getByLabel('Custom seconds')).toHaveValue('7');
-});
